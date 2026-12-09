@@ -15,7 +15,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     date: '2026-12-09',
     changes: [
       'feat：PointLayer / PolylineLayer / PolygonLayer 支持要素编辑——editingId / editingStyle / editingOptions props，editstart / editend / vertexdragstart / vertexdragging / vertexdragend / vertexdel 事件，ref 提供 enableEditing / disableEditing / setFeatureStyle / getEditingId / getData',
-      'test：三个可视化图层测试页补齐编辑操作（点击进入编辑 / 结束编辑 / 读取编辑后数据）；examples API 文档补齐（标注 v1.0.7 新增）',
+      'test：三个可视化图层测试页补齐编辑操作（点击进入编辑 / 结束编辑 / 读取编辑后数据）',
       'fix：TextLayer 创建时先 setData 再挂载，避免文字图集重建导致描边外出现暗边',
     ],
   },
