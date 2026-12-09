@@ -8,6 +8,7 @@
  */
 import { computed, ref } from 'vue';
 import { Map, PolygonLayer, useCapabilities } from '@baidumap/vue-bmap';
+import type { VisualLayerRef } from '@baidumap/vue-bmap';
 import { BEIJING } from '../../TestProvider';
 import { useLog } from '../overlay/useLog';
 import EventLog from '../../components/EventLog.vue';
@@ -41,12 +42,34 @@ const fillOpacity = ref(0.5);
 const strokeColor = ref(COLORS[0]);
 const strokeWeight = ref(2);
 
+// ─── 要素编辑（PolygonLayer 支持 enableEditing / setFeatureStyle） ───
+const layerRef = ref<VisualLayerRef | null>(null);
+const editOnClick = ref(true);
+const editingId = ref<string | number | { id: string | number } | null>(null);
+const editingStyle = ref({ fillColor: '#ff7a00', fillOpacity: 0.6, strokeColor: '#ffffff', strokeWeight: 2 });
+const startFirstEdit = () => {
+  editingId.value = polygonData.value.features[0]?.properties?.id ?? 0;
+  log(`进入编辑：editingId=${JSON.stringify(editingId.value)}`);
+};
+const endEdit = () => { editingId.value = null; log('结束编辑'); };
+const readEditedData = () => {
+  const d = layerRef.value?.getData?.() as any;
+  log(`getData() 编辑后要素数=${d?.features?.length ?? 0}`);
+};
+const onEditStart = (e: any) => log(`editstart ${JSON.stringify(e?.value ?? e)}`);
+const onEditEnd = (e: any) => log(`editend ${JSON.stringify(e?.value ?? e)}`);
+const onVertexDel = (e: any) => log(`vertexdel ${JSON.stringify(e?.value ?? e)}`);
+
 // ─── 事件日志：事件对象带 value / pixel / latLng（需 enablePicked=true） ───
 const { eventLog, log, fmt } = useLog();
 
 const onPolygonClick = (e: any) => {
   const v = e?.value;
   log(`click id=${v?.id ?? '-'}（${v?.properties?.name ?? ''}）环数=${v?.rings?.length ?? '-'} @ ${fmt(e?.latLng)}`);
+  if (editOnClick.value) {
+    editingId.value = v ?? null;
+    log(`点击进入编辑：editingId=${JSON.stringify(editingId.value)}`);
+  }
 };
 const onPolygonMouseOver = (e: any) => {
   const v = e?.value;
@@ -65,6 +88,7 @@ const resetAll = () => {
   visible.value = true; enablePicked.value = true;
   polyShape.value = 'square';
   fillColor.value = COLORS[0]; fillOpacity.value = 0.5; strokeColor.value = COLORS[0]; strokeWeight.value = 2;
+  editingId.value = null;
   generateData();
 };
 
@@ -84,7 +108,10 @@ const CODE_SAMPLE = `const geojson = {
     stroke-color="#1890ff"
     :stroke-weight="2"
     :enable-picked="true"
-    :on-click="(e) => console.log(e.value, e.pixel, e.latLng)"
+    :editing-id="editingId"
+    :editing-style="{ fillColor: '#ff7a00', strokeColor: '#fff', strokeWeight: 2 }"
+    :on-edit-end="(e) => console.log('editend', e)"
+    :on-click="(e) => { editingId = e.value }"
     :on-mouse-over="(e) => console.log(e.value)"
     :on-mouse-out="(e) => console.log(e.value)"
     :on-mouse-move="(e) => console.log(e.value)"
@@ -98,12 +125,18 @@ const CODE_SAMPLE = `const geojson = {
       <Map :default-center="BEIJING" :default-zoom="12" style="height:100%">
         <PolygonLayer
           v-if="visible && supported"
+          ref="layerRef"
           :data="polygonData"
           :fill-color="fillColor"
           :fill-opacity="fillOpacity"
           :stroke-color="strokeColor"
           :stroke-weight="strokeWeight"
           :enable-picked="enablePicked"
+          :editing-id="editingId"
+          :editing-style="editingStyle"
+          :on-edit-start="onEditStart"
+          :on-edit-end="onEditEnd"
+          :on-vertex-del="onVertexDel"
           :on-click="onPolygonClick"
           :on-mouse-over="onPolygonMouseOver"
           :on-mouse-out="onPolygonMouseOut"
@@ -159,6 +192,17 @@ const CODE_SAMPLE = `const geojson = {
         <h3>strokeWeight（描边宽）: {{ strokeWeight }}px</h3>
         <input type="range" min="0" max="10" :value="strokeWeight" @input="strokeWeight = +($event.target as HTMLInputElement).value" class="full-width" />
         <p class="muted small">0 表示不描边。</p>
+      </section>
+
+      <section>
+        <h3>要素编辑</h3>
+        <div class="btn-group" style="flex-wrap:wrap">
+          <button style="font-size:11px" @click="startFirstEdit">编辑首个面</button>
+          <button style="font-size:11px" @click="endEdit">结束编辑</button>
+          <button style="font-size:11px" @click="readEditedData">读取编辑后数据</button>
+        </div>
+        <label class="checkbox-row"><input type="checkbox" v-model="editOnClick" />点击要素进入编辑</label>
+        <p class="muted small">当前 editingId：{{ JSON.stringify(editingId) }}。拖顶点改位置、拖中点插点、右键删点（每个环至少 3 点）。</p>
       </section>
 
       <section>

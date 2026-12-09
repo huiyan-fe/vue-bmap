@@ -29,6 +29,29 @@ const overlayEvents: ApiProp[] = [onClick, onMouseOver, onMouseOut, onDoubleClic
 const strokeProps: ApiProp[] = [strokeColor, strokeWeight, strokeOpacity, strokeStyle];
 const fillProps: ApiProp[] = [fillColor, fillOpacity];
 
+// ─── 可视化图层要素编辑（PointLayer / PolylineLayer / PolygonLayer 共用） ───
+const visualEditingProps: ApiProp[] = [
+  { name: 'editingId', type: 'string | number | { id } | null', required: false, description: '要编辑的要素 id（也可传拾取事件的 e.value）；null / undefined 结束编辑。（v1.0.7 新增）' },
+  { name: 'editingStyle', type: 'object | null', required: false, description: '编辑中要素的高亮样式（内部 setFeatureStyle），结束编辑时清除。（v1.0.7 新增）' },
+  { name: 'editingOptions', type: 'object', required: false, description: 'enableEditing 第二参，如 { handleStyle: { size, midSize, fillColor, strokeColor, strokeWeight } }。（v1.0.7 新增）' },
+];
+const visualEditingEvents: ApiProp[] = [
+  { name: 'onEditStart', type: '(e: unknown) => void', required: false, description: '进入编辑时触发（拖动 / 删点前）。（v1.0.7 新增）' },
+  { name: 'onEditEnd', type: '(e: unknown) => void', required: false, description: '一次编辑结束时触发；改动已在每次 editend 前写回 getData()。（v1.0.7 新增）' },
+  { name: 'onVertexDragStart', type: '(e: unknown) => void', required: false, description: '开始拖拽顶点时触发。（v1.0.7 新增）' },
+  { name: 'onVertexDragging', type: '(e: unknown) => void', required: false, description: '拖拽顶点过程中持续触发。（v1.0.7 新增）' },
+  { name: 'onVertexDragEnd', type: '(e: unknown) => void', required: false, description: '拖拽顶点结束时触发。（v1.0.7 新增）' },
+  { name: 'onVertexDel', type: '(e: unknown) => void', required: false, description: '右键删除顶点时触发。（v1.0.7 新增）' },
+];
+const visualEditingRefs: ApiProp[] = [
+  { name: 'ref.enableEditing()', type: '(id, options?) => void', required: false, description: '命令式进入编辑（id 也可传 e.value）。（v1.0.7 新增）' },
+  { name: 'ref.disableEditing()', type: '() => void', required: false, description: '命令式结束编辑。（v1.0.7 新增）' },
+  { name: 'ref.setFeatureStyle()', type: '(id, style | null) => void', required: false, description: '按 id 设置 / 清除单个要素的覆盖样式。（v1.0.7 新增）' },
+  { name: 'ref.getEditingId()', type: '() => string | number | null', required: false, description: '当前编辑中的要素 id。（v1.0.7 新增）' },
+  { name: 'ref.getData()', type: '() => any', required: false, description: '图层当前数据（编辑结果已写回）。（v1.0.7 新增）' },
+  { name: 'ref.getRaw()', type: '() => unknown', required: false, description: '原生图层实例（逃生舱）。（v1.0.7 新增）' },
+];
+
 // ─── 线/面覆盖物扩展 ───
 const onRightClick: ApiProp = { name: 'onRightClick', type: '(point: Point, raw: unknown) => void', required: false, description: '右键点击' };
 const onRightDoubleClick: ApiProp = { name: 'onRightDoubleClick', type: '(point: Point, raw: unknown) => void', required: false, description: '右键双击' };
@@ -775,10 +798,13 @@ export const API_DATA: Record<string, ApiProp[]> = {
     { name: 'zIndex', type: 'number', required: false, description: '图层层级' },
     { name: 'enablePicked', type: 'boolean', required: false, description: '是否可拾取（响应鼠标事件）' },
     { name: 'referCenter', type: 'unknown', required: false, description: '数据可视化图层的中心参考点（渲染坐标基准），缺省用地图中心' },
+    ...visualEditingProps,
+    ...visualEditingRefs,
     { name: 'onClick', type: '(e: unknown) => void', required: false, description: '点击事件，事件对象带 value / pixel / latLng。' },
     { name: 'onMouseOver', type: '(e: unknown) => void', required: false, description: '鼠标移入事件。' },
     { name: 'onMouseOut', type: '(e: unknown) => void', required: false, description: '鼠标移出事件。' },
     { name: 'onMouseMove', type: '(e: unknown) => void', required: false, description: '鼠标移动事件。' },
+    ...visualEditingEvents,
   ],
   'polyline-layer': [
     { name: 'data', type: 'object', required: false, description: 'GeoJSON 数据（FeatureCollection / Feature[]），每个 feature 的 geometry 为 LineString；变化时调用 raw.setData()。' },
@@ -802,10 +828,13 @@ export const API_DATA: Record<string, ApiProp[]> = {
     { name: 'zIndex', type: 'number', required: false, description: '图层层级' },
     { name: 'enablePicked', type: 'boolean', required: false, description: '是否可拾取（响应鼠标事件）' },
     { name: 'referCenter', type: 'unknown', required: false, description: '数据可视化图层的中心参考点（渲染坐标基准），缺省用地图中心' },
+    ...visualEditingProps,
+    ...visualEditingRefs,
     { name: 'onClick', type: '(e: unknown) => void', required: false, description: '点击事件，事件对象带 value / pixel / latLng。' },
     { name: 'onMouseOver', type: '(e: unknown) => void', required: false, description: '鼠标移入事件。' },
     { name: 'onMouseOut', type: '(e: unknown) => void', required: false, description: '鼠标移出事件。' },
     { name: 'onMouseMove', type: '(e: unknown) => void', required: false, description: '鼠标移动事件。' },
+    ...visualEditingEvents,
   ],
   'polygon-layer': [
     { name: 'data', type: 'object', required: false, description: 'GeoJSON 数据（FeatureCollection / Feature[]），每个 feature 的 geometry 为 Polygon；变化时调用 raw.setData()。' },
@@ -824,10 +853,13 @@ export const API_DATA: Record<string, ApiProp[]> = {
     { name: 'zIndex', type: 'number', required: false, description: '图层层级' },
     { name: 'enablePicked', type: 'boolean', required: false, description: '是否可拾取（响应鼠标事件）' },
     { name: 'referCenter', type: 'unknown', required: false, description: '数据可视化图层的中心参考点（渲染坐标基准），缺省用地图中心' },
+    ...visualEditingProps,
+    ...visualEditingRefs,
     { name: 'onClick', type: '(e: unknown) => void', required: false, description: '点击事件，事件对象带 value / pixel / latLng。' },
     { name: 'onMouseOver', type: '(e: unknown) => void', required: false, description: '鼠标移入事件。' },
     { name: 'onMouseOut', type: '(e: unknown) => void', required: false, description: '鼠标移出事件。' },
     { name: 'onMouseMove', type: '(e: unknown) => void', required: false, description: '鼠标移动事件。' },
+    ...visualEditingEvents,
   ],
   'text-layer': [
     { name: 'data', type: 'object', required: false, description: 'GeoJSON 数据（FeatureCollection / Feature[]），每个 feature 的 geometry 为 Point，文本内容取 properties 的 text/name 字段；变化时调用 raw.setData()。' },

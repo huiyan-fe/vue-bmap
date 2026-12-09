@@ -76,6 +76,7 @@ export type {
   ThreeObject, ThreeLayerInstance, ThreeLayerHook, ThreeLayerRef, ThreeLayerOptions, ThreeLayerProps,
   HeatmapLayerOptions, HeatmapLayerProps, ClusterLayerOptions, ClusterLayerProps,
   PointLayerOptions, PointLayerProps, PolylineLayerOptions, PolylineLayerProps,
+  LayerEditingId, VisualLayerEditingProps, VisualLayerRef,
   PolygonLayerOptions, PolygonLayerProps, TextLayerOptions, TextLayerProps,
   BarLayerOptions, BarLayerProps, FlyLineLayerOptions, FlyLineLayerProps,
   TrackLineOptions, TrackLineProps, TrackLineRef,

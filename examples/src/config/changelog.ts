@@ -11,6 +11,14 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.0.7',
+    date: '未发布',
+    changes: [
+      'feat：PointLayer / PolylineLayer / PolygonLayer 支持要素编辑——editingId / editingStyle / editingOptions props，editstart / editend / vertexdragstart / vertexdragging / vertexdragend / vertexdel 事件，ref 提供 enableEditing / disableEditing / setFeatureStyle / getEditingId / getData',
+      'test：三个可视化图层测试页补齐编辑操作（点击进入编辑 / 结束编辑 / 读取编辑后数据）；examples API 文档补齐（标注 v1.0.7 新增）',
+    ],
+  },
+  {
     version: '1.0.6',
     date: '2026-11-19',
     changes: [

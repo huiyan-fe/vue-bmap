@@ -17,6 +17,8 @@ import { MAP_KEY } from '../../context';
 import { stableStringify } from '../../utils/stableStringify';
 import { debugWarn } from '../../utils/debugWarn';
 import type { LayerHandle } from '../../types';
+import { createLayerEditing } from './editing';
+import type { LayerEditingId, VisualLayerEditingProps, VisualLayerRef } from './editing';
 
 export interface PointLayerOptions {
   /** 点形状，默认 'circle' */
@@ -55,7 +57,7 @@ export interface PointLayerOptions {
   referCenter?: unknown;
 }
 
-export interface PointLayerProps extends PointLayerOptions {
+export interface PointLayerProps extends PointLayerOptions, VisualLayerEditingProps {
   /** GeoJSON 数据（FeatureCollection / Feature[]），变化时调用 raw.setData() */
   data?: object;
 }
@@ -65,6 +67,12 @@ const POINT_LAYER_EVENTS: Array<{ sdk: string; prop: string }> = [
   { sdk: 'mouseover', prop: 'onMouseOver' },
   { sdk: 'mouseout', prop: 'onMouseOut' },
   { sdk: 'mousemove', prop: 'onMouseMove' },
+  { sdk: 'editstart', prop: 'onEditStart' },
+  { sdk: 'editend', prop: 'onEditEnd' },
+  { sdk: 'vertexdragstart', prop: 'onVertexDragStart' },
+  { sdk: 'vertexdragging', prop: 'onVertexDragging' },
+  { sdk: 'vertexdragend', prop: 'onVertexDragEnd' },
+  { sdk: 'vertexdel', prop: 'onVertexDel' },
 ];
 
 export const PointLayer = defineComponent({
@@ -91,17 +99,28 @@ export const PointLayer = defineComponent({
     opacity: { type: Number, default: undefined },
     enablePicked: { type: Boolean, default: undefined },
     referCenter: { default: undefined },
+    editingId: { type: [String, Number, Object] as PropType<LayerEditingId>, default: undefined },
+    editingStyle: { type: Object as PropType<Record<string, unknown> | null>, default: undefined },
+    editingOptions: { type: Object as PropType<Record<string, unknown>>, default: undefined },
+    onEditStart: { type: Function as PropType<(e: unknown) => void>, default: undefined },
+    onEditEnd: { type: Function as PropType<(e: unknown) => void>, default: undefined },
+    onVertexDragStart: { type: Function as PropType<(e: unknown) => void>, default: undefined },
+    onVertexDragging: { type: Function as PropType<(e: unknown) => void>, default: undefined },
+    onVertexDragEnd: { type: Function as PropType<(e: unknown) => void>, default: undefined },
+    onVertexDel: { type: Function as PropType<(e: unknown) => void>, default: undefined },
     onClick: { type: Function as PropType<(e: unknown) => void>, default: undefined },
     onMouseOver: { type: Function as PropType<(e: unknown) => void>, default: undefined },
     onMouseOut: { type: Function as PropType<(e: unknown) => void>, default: undefined },
     onMouseMove: { type: Function as PropType<(e: unknown) => void>, default: undefined },
   },
-  setup(props: any) {
+  setup(props: any, { expose }: any) {
     const mapCtx = inject(MAP_KEY, null);
     if (!mapCtx) throw new Error('[vue-bmap] <PointLayer> 必须用在 <Map> 内部');
 
     let handle: LayerHandle | null = null;
     let unsubs: Array<() => void> = [];
+    // 编辑态管理：切要素时先清旧高亮再开新，重建 / 卸载时释放
+    const editing = createLayerEditing(() => (handle?.raw as any) ?? null);
 
     const ctorKey = computed(() => stableStringify([
       props.shape, props.size, props.icon, props.iconSize,
@@ -143,9 +162,12 @@ export const PointLayer = defineComponent({
       if (props.data && h.raw) {
         try { (h.raw as any).setData?.(props.data); } catch (e) { debugWarn('PointLayer.setData', e); }
       }
+
+      editing.apply(props as VisualLayerEditingProps);
     };
 
     const destroy = () => {
+      editing.dispose();
       unsubs.forEach((u) => u()); unsubs = [];
       const ctx = mapCtx.value;
       if (handle && ctx?.map) { try { ctx.driver.removeLayer(ctx.map, handle); } catch { /* ignore */ } }
@@ -158,6 +180,27 @@ export const PointLayer = defineComponent({
       if (!handle?.raw || !props.data) return;
       try { (handle.raw as any).setData?.(props.data); } catch { /* noop */ }
     });
+
+    // 编辑态：editingId 切换 / 高亮或编辑点样式更新
+    watch(() => props.editingId, () => editing.apply(props as VisualLayerEditingProps));
+    watch(() => stableStringify(props.editingStyle), () => editing.syncStyle(props as VisualLayerEditingProps));
+    watch(() => stableStringify(props.editingOptions), () => editing.syncOptions(props as VisualLayerEditingProps));
+
+    // 命令式句柄：ref 上可直接开关编辑
+    const api: VisualLayerRef = {
+      getRaw: () => handle?.raw ?? null,
+      enableEditing: (id, options) => {
+        if (props.editingStyle) editing.setFeatureStyle(id, props.editingStyle);
+        editing.enableEditing(id, options ?? props.editingOptions);
+      },
+      disableEditing: editing.disableEditing,
+      setFeatureStyle: editing.setFeatureStyle,
+      getEditingId: editing.getEditingId,
+      getData: () => {
+        try { return (handle?.raw as any)?.getData?.(); } catch { return null; }
+      },
+    };
+    expose(api);
 
     onUnmounted(destroy);
     return () => null;

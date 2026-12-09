@@ -96,6 +96,8 @@ export { HeatmapLayer } from './HeatmapLayer';
 export type { HeatmapLayerOptions, HeatmapLayerProps } from './HeatmapLayer';
 export { ClusterLayer } from './ClusterLayer';
 export type { ClusterLayerOptions, ClusterLayerProps } from './ClusterLayer';
+// 要素编辑（Point / Polyline / Polygon 共用）：props / 命令式句柄类型
+export type { LayerEditingId, VisualLayerEditingProps, VisualLayerRef } from './editing';
 export { PointLayer } from './PointLayer';
 export type { PointLayerOptions, PointLayerProps } from './PointLayer';
 export { PolylineLayer } from './PolylineLayer';

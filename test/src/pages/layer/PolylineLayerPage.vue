@@ -8,6 +8,7 @@
  */
 import { computed, ref } from 'vue';
 import { Map, PolylineLayer, useCapabilities } from '@baidumap/vue-bmap';
+import type { VisualLayerRef } from '@baidumap/vue-bmap';
 import { BEIJING } from '../../TestProvider';
 import { useLog } from '../overlay/useLog';
 import EventLog from '../../components/EventLog.vue';
@@ -40,12 +41,34 @@ const strokeStyle = ref<(typeof STROKE_STYLES)[number]>('solid');
 const strokeLineJoin = ref<(typeof LINE_JOINS)[number]>('round');
 const strokeLineCap = ref<(typeof LINE_CAPS)[number]>('round');
 
+// ─── 要素编辑（PolylineLayer 支持 enableEditing / setFeatureStyle） ───
+const layerRef = ref<VisualLayerRef | null>(null);
+const editOnClick = ref(true);
+const editingId = ref<string | number | { id: string | number } | null>(null);
+const editingStyle = ref({ strokeColor: '#ff7a00', strokeWeight: 8 });
+const startFirstEdit = () => {
+  editingId.value = lineData.value.features[0]?.properties?.id ?? 0;
+  log(`进入编辑：editingId=${JSON.stringify(editingId.value)}`);
+};
+const endEdit = () => { editingId.value = null; log('结束编辑'); };
+const readEditedData = () => {
+  const d = layerRef.value?.getData?.() as any;
+  log(`getData() 编辑后要素数=${d?.features?.length ?? 0}`);
+};
+const onEditStart = (e: any) => log(`editstart ${JSON.stringify(e?.value ?? e)}`);
+const onEditEnd = (e: any) => log(`editend ${JSON.stringify(e?.value ?? e)}`);
+const onVertexDel = (e: any) => log(`vertexdel ${JSON.stringify(e?.value ?? e)}`);
+
 // ─── 事件日志：事件对象带 value / pixel / latLng（需 enablePicked=true） ───
 const { eventLog, log, fmt } = useLog();
 
 const onLineClick = (e: any) => {
   const v = e?.value;
   log(`click id=${v?.id ?? '-'}（${v?.properties?.name ?? ''}）点数=${v?.paths?.[0]?.length ?? '-'} @ ${fmt(e?.latLng)}`);
+  if (editOnClick.value) {
+    editingId.value = v ?? null;
+    log(`点击进入编辑：editingId=${JSON.stringify(editingId.value)}`);
+  }
 };
 const onLineMouseOver = (e: any) => {
   const v = e?.value;
@@ -64,6 +87,7 @@ const resetAll = () => {
   visible.value = true; enablePicked.value = true;
   strokeColor.value = COLORS[0]; strokeWeight.value = 4; strokeStyle.value = 'solid';
   strokeLineJoin.value = 'round'; strokeLineCap.value = 'round';
+  editingId.value = null;
   generateData();
 };
 
@@ -84,7 +108,10 @@ const CODE_SAMPLE = `const geojson = {
     stroke-line-join="round"
     stroke-line-cap="round"
     :enable-picked="true"
-    :on-click="(e) => console.log(e.value, e.pixel, e.latLng)"
+    :editing-id="editingId"
+    :editing-style="{ strokeColor: '#ff7a00', strokeWeight: 8 }"
+    :on-edit-end="(e) => console.log('editend', e)"
+    :on-click="(e) => { editingId = e.value }"
     :on-mouse-over="(e) => console.log(e.value)"
     :on-mouse-out="(e) => console.log(e.value)"
     :on-mouse-move="(e) => console.log(e.value)"
@@ -98,6 +125,7 @@ const CODE_SAMPLE = `const geojson = {
       <Map :default-center="BEIJING" :default-zoom="12" style="height:100%">
         <PolylineLayer
           v-if="visible && supported"
+          ref="layerRef"
           :data="lineData"
           :stroke-color="strokeColor"
           :stroke-weight="strokeWeight"
@@ -105,6 +133,11 @@ const CODE_SAMPLE = `const geojson = {
           :stroke-line-join="strokeLineJoin"
           :stroke-line-cap="strokeLineCap"
           :enable-picked="enablePicked"
+          :editing-id="editingId"
+          :editing-style="editingStyle"
+          :on-edit-start="onEditStart"
+          :on-edit-end="onEditEnd"
+          :on-vertex-del="onVertexDel"
           :on-click="onLineClick"
           :on-mouse-over="onLineMouseOver"
           :on-mouse-out="onLineMouseOut"
@@ -171,6 +204,17 @@ const CODE_SAMPLE = `const geojson = {
           <button v-for="s in LINE_CAPS" :key="s" :class="{ active: strokeLineCap === s }" style="font-size:11px" @click="strokeLineCap = s">{{ s }}</button>
         </div>
         <p class="muted small">butt 平头 / round 圆头 / square 方头。</p>
+      </section>
+
+      <section>
+        <h3>要素编辑</h3>
+        <div class="btn-group" style="flex-wrap:wrap">
+          <button style="font-size:11px" @click="startFirstEdit">编辑首条折线</button>
+          <button style="font-size:11px" @click="endEdit">结束编辑</button>
+          <button style="font-size:11px" @click="readEditedData">读取编辑后数据</button>
+        </div>
+        <label class="checkbox-row"><input type="checkbox" v-model="editOnClick" />点击要素进入编辑</label>
+        <p class="muted small">当前 editingId：{{ JSON.stringify(editingId) }}。拖顶点改位置、拖中点插点、右键删点（至少保留 2 点）。</p>
       </section>
 
       <section>
