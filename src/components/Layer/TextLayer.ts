@@ -157,6 +157,13 @@ export const TextLayer = defineComponent({
       const h = driver.createTextLayer(opts);
       if (!h) return;
       handle = h;
+
+      // 先 setData 再 addLayer（与官方示例一致）：TextLayer 在挂载时 _initGL 会创建文字纹理图集，
+      // 先挂载再喂数据会多一次图集重建，文字边缘易采样到黑边。先喂数据可保证首帧图集正确。
+      if (props.data && h.raw) {
+        try { (h.raw as any).setData?.(props.data); } catch (e) { debugWarn('TextLayer.setData', e); }
+      }
+
       driver.addLayer(map, h);
 
       if (h.raw) {
@@ -166,9 +173,6 @@ export const TextLayer = defineComponent({
             if (typeof fn === 'function') fn(e);
           }));
         }
-      }
-      if (props.data && h.raw) {
-        try { (h.raw as any).setData?.(props.data); } catch (e) { debugWarn('TextLayer.setData', e); }
       }
     };
 
